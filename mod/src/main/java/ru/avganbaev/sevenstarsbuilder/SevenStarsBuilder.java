@@ -76,10 +76,11 @@ public final class SevenStarsBuilder {
     }
     private void keys(RegisterKeyMappingsEvent e){for(KeyMapping k:KEYS)e.register(k);}
     private static Path dir(){return FMLPaths.CONFIGDIR.get().resolve("sevenstars_builds");}
-    private static void msg(String text,boolean chat){
+    static void msg(String text,boolean chat){
         LocalPlayer p=Minecraft.getInstance().player;
         if(p!=null)p.displayClientMessage(Component.literal("[7Stars] "+text),!chat);
     }
+    static boolean buildBusy(){return !QUEUE.isEmpty();}
     private static BuildDefinition build(){return BUILDS.isEmpty()?null:BUILDS.get(selected%BUILDS.size());}
     private static void loadSaved(){
         try{
@@ -179,6 +180,7 @@ public final class SevenStarsBuilder {
         if((n=consume(DOWN))>0)move(Direction.DOWN,step*n);
         if(consume(CONFIRM)>0){
             if(build()==null)return;
+            if(ZoneReplace.busy()){msg("Сначала дождись окончания замены: /sbr cancel",true);return;}
             if(lockedOrigin==null){msg("Сначала зафиксируй постройку клавишей G",true);return;}
             Bounds b=bounds();
             int bottom=lockedOrigin.getY()+b.minY(),top=lockedOrigin.getY()+b.maxY();
@@ -192,8 +194,9 @@ public final class SevenStarsBuilder {
     @SubscribeEvent public void tick(TickEvent.ClientTickEvent e){
         if(e.phase!=TickEvent.Phase.END)return;
         Minecraft mc=Minecraft.getInstance();
-        if(previousLevel!=mc.level){QUEUE.clear();hidePreview();previousLevel=mc.level;}
+        if(previousLevel!=mc.level){QUEUE.clear();hidePreview();ZoneReplace.reset();previousLevel=mc.level;}
         if(mc.player==null){drain();return;}
+        ZoneReplace.tick();
         if(mc.screen==null)controls(mc.player);else drain();
         if(!QUEUE.isEmpty()){
             mc.player.commandUnsigned(QUEUE.removeFirst());
@@ -272,5 +275,6 @@ public final class SevenStarsBuilder {
                 }
                 msg("Постройка не найдена",true);return 0;
             }))));
+        e.getDispatcher().register(ZoneReplace.tree());
     }
 }
