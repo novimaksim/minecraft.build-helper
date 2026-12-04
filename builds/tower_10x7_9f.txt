@@ -1,0 +1,116 @@
+name Девятиэтажка 10x7 лестница-шахта
+# 10 x 7 блоков, 9 этажей. Лестница - шахта с лестницами-ladder у задней стены,
+# квартиры закрытые: вход только через дверь из шахты. Высота 39 блоков.
+
+def wall light_gray_concrete
+def trim smooth_stone
+def plate smooth_stone
+def floorb dark_oak_planks
+def glass glass_pane
+def tile white_concrete
+def rail cobblestone_wall
+
+# ---------- фундамент и пол вестибюля ----------
+fill 0 0 0 9 0 6 $trim
+fill 1 0 1 8 0 5 smooth_quartz
+
+# ---------- перекрытия этажей ----------
+loop f 1 8
+let y 4*f
+fill 0 y 0 9 y 6 $plate
+fill 1 y 1 8 y 5 $floorb
+end
+
+# ---------- наружные стены и окна ----------
+loop f 0 8
+let y 4*f+1
+fill 0 y 0 9 y+2 0 $wall
+fill 0 y 6 9 y+2 6 $wall
+fill 0 y 1 0 y+2 5 $wall
+fill 9 y 1 9 y+2 5 $wall
+fill 2 y+1 0 3 y+2 0 $glass
+fill 7 y+1 0 8 y+2 0 $glass
+fill 4 y+1 6 5 y+2 6 $glass
+fill 7 y+1 6 8 y+2 6 $glass
+fill 0 y+1 1 0 y+2 2 $glass
+fill 9 y+1 1 9 y+2 2 $glass
+end
+
+# ---------- цоколь и угловые пилоны ----------
+fill 0 1 0 9 1 0 $trim
+fill 0 1 6 9 1 6 $trim
+fill 0 1 1 0 1 5 $trim
+fill 9 1 1 9 1 5 $trim
+fill 0 1 0 0 35 0 $trim
+fill 9 1 0 9 35 0 $trim
+fill 0 1 6 0 35 6 $trim
+fill 9 1 6 9 35 6 $trim
+
+# ---------- вход ----------
+fill 4 1 0 5 2 0 air
+set 4 1 0 dark_oak_door[facing=north,half=lower,hinge=left,open=false]
+set 4 2 0 dark_oak_door[facing=north,half=upper,hinge=left,open=false]
+set 5 1 0 dark_oak_door[facing=north,half=lower,hinge=right,open=false]
+set 5 2 0 dark_oak_door[facing=north,half=upper,hinge=right,open=false]
+fill 4 3 0 5 3 0 $trim
+
+# ---------- вестибюль ----------
+fill 6 1 1 8 1 1 smooth_quartz
+fill 6 2 1 8 2 1 smooth_quartz_slab
+set 5 1 3 dark_oak_stairs[facing=east]
+set 6 1 3 dark_oak_stairs[facing=east]
+set 7 1 2 barrel[facing=north,open=false]
+set 6 3 3 lantern[hanging=true]
+set 2 3 1 lantern[hanging=true]
+
+# ---------- стены шахты и двери на каждом этаже ----------
+loop f 0 8
+let y 4*f+1
+fill 1 y 3 2 y+2 3 $wall
+fill 3 y 4 3 y+2 5 $wall
+fill 2 y 3 2 y+1 3 air
+set 2 y 3 dark_oak_door[facing=north,half=lower,hinge=left,open=false]
+set 2 y+1 3 dark_oak_door[facing=north,half=upper,hinge=left,open=false]
+end
+
+# ---------- квартиры, этажи 1-8 ----------
+loop f 1 8
+let y 4*f+1
+let b 4*f
+fill 7 b 1 8 b 2 $tile
+fill 6 y 1 6 y+2 2 $wall
+fill 7 y 3 8 y+2 3 $wall
+fill 7 y 3 7 y+1 3 air
+set 7 y 3 dark_oak_door[facing=north,half=lower,hinge=left,open=false]
+set 7 y+1 3 dark_oak_door[facing=north,half=upper,hinge=left,open=false]
+set 8 y 1 cauldron
+set 7 y 2 flower_pot
+set 7 y+2 1 lantern[hanging=true]
+set 1 y 1 red_bed[facing=south,part=foot,occupied=false]
+set 1 y 2 red_bed[facing=south,part=head,occupied=false]
+set 3 y 1 chest[facing=south,type=single,waterlogged=false]
+set 5 y 1 bookshelf
+set 4 y 2 oak_fence
+set 4 y+1 2 dark_oak_slab
+set 5 y 2 oak_stairs[facing=west]
+set 3 y+2 2 lantern[hanging=true]
+set 4 y 5 furnace[facing=south,lit=false]
+set 5 y 5 crafting_table
+set 7 y 5 barrel[facing=south,open=false]
+set 8 y 5 cauldron
+set 6 y+2 4 lantern[hanging=true]
+end
+
+# ---------- крыша и парапет ----------
+fill 0 36 0 9 36 6 $plate
+fill 0 37 0 9 37 0 $rail
+fill 0 37 6 9 37 6 $rail
+fill 0 37 1 0 37 5 $rail
+fill 9 37 1 9 37 5 $rail
+fill 2 37 1 4 38 2 iron_block
+set 1 37 1 sea_lantern
+fill 7 37 4 8 37 5 cobblestone
+set 8 37 2 end_rod[facing=up]
+
+# ---------- лестницы в шахте (после крыши, чтобы прорезать перекрытие и настил) ----------
+fill 1 1 5 2 37 5 ladder[facing=north]
