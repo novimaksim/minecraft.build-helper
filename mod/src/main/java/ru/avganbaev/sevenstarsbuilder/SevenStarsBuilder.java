@@ -47,18 +47,17 @@ public final class SevenStarsBuilder {
     };
     private static KeyMapping key(String name,int code){return new KeyMapping("key.sevenstars_builder."+name,GHOST,InputConstants.Type.KEYSYM.getOrCreate(code),CAT);}
     private static KeyMapping keyAlways(String name,int code){return new KeyMapping("key.sevenstars_builder."+name,KeyConflictContext.IN_GAME,InputConstants.Type.KEYSYM.getOrCreate(code),CAT);}
-    private static final KeyMapping NEXT=keyAlways("next",GLFW.GLFW_KEY_RIGHT_BRACKET);
-    private static final KeyMapping ROTATE=key("rotate",GLFW.GLFW_KEY_R);
+    private static final KeyMapping ROTATE=key("rotate",GLFW.GLFW_KEY_END);
     private static final KeyMapping CONFIRM=key("confirm",GLFW.GLFW_KEY_ENTER);
     private static final KeyMapping CANCEL=keyAlways("cancel",GLFW.GLFW_KEY_BACKSPACE);
     private static final KeyMapping LOCK=key("lock",GLFW.GLFW_KEY_G);
-    private static final KeyMapping FORWARD=key("forward",GLFW.GLFW_KEY_UP);
-    private static final KeyMapping BACK=key("back",GLFW.GLFW_KEY_DOWN);
-    private static final KeyMapping LEFT=key("left",GLFW.GLFW_KEY_LEFT);
-    private static final KeyMapping RIGHT=key("right",GLFW.GLFW_KEY_RIGHT);
+    private static final KeyMapping FORWARD=key("forward",GLFW.GLFW_KEY_KP_SUBTRACT);
+    private static final KeyMapping BACK=key("back",GLFW.GLFW_KEY_KP_ENTER);
+    private static final KeyMapping LEFT=key("left",GLFW.GLFW_KEY_KP_DIVIDE);
+    private static final KeyMapping RIGHT=key("right",GLFW.GLFW_KEY_KP_MULTIPLY);
     private static final KeyMapping UP=key("up",GLFW.GLFW_KEY_PAGE_UP);
     private static final KeyMapping DOWN=key("down",GLFW.GLFW_KEY_PAGE_DOWN);
-    private static final KeyMapping[] KEYS={NEXT,ROTATE,CONFIRM,CANCEL,LOCK,FORWARD,BACK,LEFT,RIGHT,UP,DOWN};
+    private static final KeyMapping[] KEYS={ROTATE,CONFIRM,CANCEL,LOCK,FORWARD,BACK,LEFT,RIGHT,UP,DOWN};
     private static final List<BuildDefinition> BUILDS=new ArrayList<>();
     private static final Deque<String> QUEUE=new ArrayDeque<>();
     private static int selected,rotation,ticks,total;
@@ -66,6 +65,8 @@ public final class SevenStarsBuilder {
     private static BlockPos lockedOrigin;
     private static Object previousLevel;
     private static BlockPos pos1,pos2;
+    private static int pastedSlot=-1;
+    private static boolean pastedAdded;
     private static final Map<String,Bounds> BOUNDS=new HashMap<>();
     private record Bounds(int minX,int minY,int minZ,int maxX,int maxY,int maxZ){}
 
@@ -102,12 +103,12 @@ public final class SevenStarsBuilder {
             BuildDefinition b=ScriptParser.parse(text);
             int index=-1;
             for(int i=0;i<BUILDS.size();i++)if(BUILDS.get(i).name().equalsIgnoreCase(b.name())){index=i;break;}
-            if(index<0){index=BUILDS.size();BUILDS.add(b);}else BUILDS.set(index,b);
-            selected=index;resetPlacement();preview=true;
+            if(index<0){index=BUILDS.size();BUILDS.add(b);pastedAdded=true;}else{BUILDS.set(index,b);pastedAdded=false;}
+            pastedSlot=index;selected=index;resetPlacement();preview=true;
             String file=b.name().replaceAll("[^\\p{L}\\p{N}_-]+","_")+".txt";
             try{Files.createDirectories(dir());Files.writeString(dir().resolve(file),text,StandardCharsets.UTF_8);}
             catch(IOException ex){msg("Загружено, но файл не сохранён: "+ex.getMessage(),true);}
-            msg("Загружено: "+b.name()+". Призрак включён. G — фиксация, Backspace — скрыть",true);
+            msg("Загружено: "+b.name()+". Призрак включён. G — фиксация, Backspace — отмена",true);
         }catch(ScriptParser.ParseException ex){msg("Ошибка скрипта: "+ex.getMessage(),true);}
     }
     private static BlockPos target(){
@@ -130,6 +131,23 @@ public final class SevenStarsBuilder {
             return new Bounds(ax,ay,az,bx,by,bz);
         });
     }
+    /** Отмена: остановить очередь, убрать вставленную постройку и скрыть призрак. */
+    private static void cancel(){
+        boolean queued=!QUEUE.isEmpty();
+        QUEUE.clear();
+        boolean removed=false;
+        if(pastedAdded&&pastedSlot>=0&&pastedSlot<BUILDS.size()){
+            BUILDS.remove(pastedSlot);removed=true;
+            selected=BUILDS.isEmpty()?0:Math.min(pastedSlot,BUILDS.size()-1);
+        }
+        boolean wasPreview=preview;
+        pastedAdded=false;pastedSlot=-1;
+        hidePreview();resetPlacement();
+        if(removed)msg(queued?"Вставка отменена: очередь остановлена, постройка убрана":"Вставка отменена: постройка убрана",true);
+        else if(queued)msg("Очередь остановлена, призрак скрыт.",true);
+        else if(wasPreview)msg("Призрак скрыт.",true);
+        else msg("Нечего отменять.",false);
+    }
     private static void rotate(boolean reverse){
         if(build()==null||!preview)return;
         Bounds old=bounds();
@@ -150,24 +168,13 @@ public final class SevenStarsBuilder {
     private static int consume(KeyMapping key){int n=0;while(key.consumeClick())n++;return n;}
     private static void controls(LocalPlayer p){
         boolean shift=p.isShiftKeyDown();int step=shift?5:1;
-        if(consume(CANCEL)>0){
-            if(!QUEUE.isEmpty()){QUEUE.clear();hidePreview();msg("Очередь остановлена. Призрак скрыт.",true);}
-            else if(preview){hidePreview();msg("Призрак скрыт.",true);}
-        }
+        if(consume(CANCEL)>0)cancel();
         if(!QUEUE.isEmpty()){drain();return;}
-        if(consume(NEXT)>0){
-            if(BUILDS.isEmpty())msg("Скопируй скрипт и напиши /sb paste",true);
-            else{
-                selected=(selected+1)%BUILDS.size();
-                lockedOrigin=null;BOUNDS.clear();
-                msg("Выбрано: "+build().name()+(preview?"":". Призрак скрыт — /sb paste или /sb use"),true);
-            }
-        }
         if(!preview){drain();return;}
         if(consume(LOCK)>0){
             if(build()==null)msg("Нет постройки. /sb paste — вставить скрипт",true);
             else if(lockedOrigin!=null){lockedOrigin=null;msg("Призрак следует за прицелом",false);}
-            else{BlockPos pos=target();if(pos!=null){lockedOrigin=pos.immutable();msg("Положение зафиксировано. Стрелки — сдвиг",false);}else msg("Наведи прицел на блок",false);}
+            else{BlockPos pos=target();if(pos!=null){lockedOrigin=pos.immutable();msg("Положение зафиксировано. Цифровой блок — сдвиг",false);}else msg("Наведи прицел на блок",false);}
         }
         if(consume(ROTATE)>0)rotate(shift);
         Direction forward=p.getDirection();
@@ -188,7 +195,7 @@ public final class SevenStarsBuilder {
                 msg("Постройка выходит за пределы высоты мира. Измени высоту PgUp/PgDn.",true);return;
             }
             QUEUE.addAll(build().commands(lockedOrigin,rotation));total=QUEUE.size();hidePreview();
-            msg("Отправляю "+total+" команд. Backspace — остановить",true);
+            msg("Отправляю "+total+" команд. Backspace — отменить",true);
         }
     }
     @SubscribeEvent public void tick(TickEvent.ClientTickEvent e){
@@ -200,13 +207,13 @@ public final class SevenStarsBuilder {
         if(mc.screen==null)controls(mc.player);else drain();
         if(!QUEUE.isEmpty()){
             mc.player.commandUnsigned(QUEUE.removeFirst());
-            if(QUEUE.isEmpty())msg("Все команды отправлены. Проверь результат на сервере.",true);
+            if(QUEUE.isEmpty()){pastedAdded=false;pastedSlot=-1;msg("Все команды отправлены. Проверь результат на сервере.",true);}
             else if(++ticks%20==0)msg("Осталось команд: "+QUEUE.size()+" / "+total,false);
         }else if(mc.screen==null&&preview&&build()!=null&&++ticks%10==0){
             BlockPos o=origin();
             if(o==null){msg("Наведи прицел на блок · G — фиксация",false);return;}
             msg((lockedOrigin==null?"ПРИЦЕЛ":"ЗАФИКСИРОВАНО")+" · X "+o.getX()+" Y "+o.getY()+" Z "+o.getZ()+
-                " · "+rotation*90+"° · G / стрелки / PgUp PgDn / R / Enter",false);
+                " · "+rotation*90+"° · G / цифровой блок / PgUp PgDn / End / Enter",false);
         }
     }
     @SubscribeEvent public void render(RenderLevelStageEvent e){
@@ -270,7 +277,7 @@ public final class SevenStarsBuilder {
                 if(!QUEUE.isEmpty()){msg("Сначала останови очередь",true);return 0;}
                 String q=StringArgumentType.getString(c,"name").toLowerCase(Locale.ROOT);
                 for(int i=0;i<BUILDS.size();i++)if(BUILDS.get(i).name().toLowerCase(Locale.ROOT).contains(q)){
-                    selected=i;resetPlacement();preview=true;
+                    selected=i;pastedAdded=false;pastedSlot=-1;resetPlacement();preview=true;
                     msg("Выбрано: "+build().name()+". Призрак включён.",true);return 1;
                 }
                 msg("Постройка не найдена",true);return 0;

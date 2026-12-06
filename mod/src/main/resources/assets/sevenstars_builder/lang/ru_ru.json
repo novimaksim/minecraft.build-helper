@@ -1,8 +1,7 @@
 {
-  "key.sevenstars_builder.next": "Следующая постройка",
   "key.sevenstars_builder.rotate": "Повернуть (Shift — обратно)",
   "key.sevenstars_builder.confirm": "Построить после фиксации",
-  "key.sevenstars_builder.cancel": "Остановить очередь / скрыть призрак",
+  "key.sevenstars_builder.cancel": "Отменить вставку (стоп и убрать)",
   "category.sevenstars_builder": "7Stars Builder",
   "key.sevenstars_builder.lock": "Фиксация призрака",
   "key.sevenstars_builder.forward": "Сдвиг вперёд",
